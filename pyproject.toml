@@ -1,0 +1,29 @@
+[project]
+name = "mcp-video-indexer"
+version = "0.1.0"
+description = "MCP server for Azure AI Video Indexer"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp[cli]>=1.0.0",
+    "httpx>=0.27",
+    "azure-identity>=1.17",
+    "pydantic>=2.0",
+    "aiohttp>=3.13.3",
+]
+
+[project.scripts]
+mcp-video-indexer = "mcp_video_indexer.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcp_video_indexer"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
