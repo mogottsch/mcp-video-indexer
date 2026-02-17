@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 DEFAULT_API_VERSION = "2024-01-01"
@@ -26,37 +26,41 @@ class VideoIndexerConfig(BaseModel):
         return f"https://api.videoindexer.ai/{self.location}/Accounts/{self.account_id}"
 
 
-class UploadVideoResult(BaseModel):
+class CamelModel(BaseModel):
+    model_config = {"populate_by_name": True}
+
+
+class UploadVideoResult(CamelModel):
     id: str
     name: str
     state: str
-    account_id: str | None = None
+    account_id: str | None = Field(None, alias="accountId")
 
 
-class VideoSummary(BaseModel):
+class VideoSummary(CamelModel):
     id: str
     name: str
     state: str
-    duration_in_seconds: float | None = None
-    processing_progress: str | None = None
+    duration_in_seconds: float | None = Field(None, alias="durationInSeconds")
+    processing_progress: str | None = Field(None, alias="processingProgress")
     privacy: str | None = None
 
 
-class ListVideosResult(BaseModel):
+class ListVideosResult(CamelModel):
     results: list[VideoSummary]
-    next_page: dict | None = None
+    next_page: dict | None = Field(None, alias="nextPage")
 
 
-class SearchResultVideo(BaseModel):
+class SearchResultVideo(CamelModel):
     id: str
     name: str
     state: str
-    search_matches: list[dict] | None = None
+    search_matches: list[dict] | None = Field(None, alias="searchMatches")
 
 
-class SearchVideosResult(BaseModel):
+class SearchVideosResult(CamelModel):
     results: list[SearchResultVideo]
-    next_page: dict | None = None
+    next_page: dict | None = Field(None, alias="nextPage")
 
 
 class TopicInsight(BaseModel):

@@ -1,14 +1,33 @@
 import base64
 import functools
 import os
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
 
 from mcp.server.fastmcp import FastMCP
 
 from mcp_video_indexer.client import VideoIndexerClient
-from mcp_video_indexer.models import DEFAULT_API_VERSION, VideoIndexerConfig
+from mcp_video_indexer.models import (
+    DEFAULT_API_VERSION,
+    ListVideosResult,
+    SearchVideosResult,
+    UploadVideoResult,
+    VideoIndexerConfig,
+    VideoInsights,
+    VideoTimeline,
+    VideoTranscript,
+)
 from mcp_video_indexer.postprocess import extract_insights, extract_timeline, extract_transcript
 
-mcp = FastMCP("video-indexer")
+
+@asynccontextmanager
+async def lifespan(_server: FastMCP) -> AsyncIterator[None]:
+    yield
+    if _get_client.cache_info().currsize > 0:
+        await _get_client().close()
+
+
+mcp = FastMCP("video-indexer", lifespan=lifespan)
 
 
 @functools.cache
@@ -34,7 +53,7 @@ async def upload_video(
     indexing_preset: str = "Default",
     privacy: str = "Private",
     callback_url: str | None = None,
-) -> dict:
+) -> UploadVideoResult:
     """Upload a video to Azure Video Indexer for processing.
 
     Provide either a public URL or a local file path (not both).
@@ -50,7 +69,7 @@ async def upload_video(
         privacy: Privacy mode: Private or Public.
         callback_url: Webhook URL called when indexing completes.
     """
-    result = await _get_client().upload_video(
+    return await _get_client().upload_video(
         name=name,
         video_url=video_url,
         file_path=file_path,
@@ -60,7 +79,6 @@ async def upload_video(
         privacy=privacy,
         callback_url=callback_url,
     )
-    return result.model_dump()
 
 
 @mcp.tool()
@@ -90,9 +108,9 @@ async def get_video_index(
 async def get_video_insights(
     video_id: str,
     language: str | None = None,
-) -> dict:
+) -> VideoInsights:
     """Get a compact summary of video insights: topics, keywords, brands, named people/locations,
-    sentiments, emotions, speaker stats, and labels. Much smaller than the raw index (~10KB vs 1MB+).
+    sentiments, emotions, speaker stats, and labels.
 
     Args:
         video_id: Video ID returned from upload or list.
@@ -103,14 +121,14 @@ async def get_video_insights(
         include_summarized_insights=False,
         language=language,
     )
-    return extract_insights(raw).model_dump()
+    return extract_insights(raw)
 
 
 @mcp.tool()
 async def get_video_transcript(
     video_id: str,
     language: str | None = None,
-) -> dict:
+) -> VideoTranscript:
     """Get the full transcript of a video with speaker identification and timestamps per utterance.
 
     Args:
@@ -122,14 +140,14 @@ async def get_video_transcript(
         include_summarized_insights=False,
         language=language,
     )
-    return extract_transcript(raw).model_dump()
+    return extract_transcript(raw)
 
 
 @mcp.tool()
 async def get_video_timeline(
     video_id: str,
     language: str | None = None,
-) -> dict:
+) -> VideoTimeline:
     """Get the visual timeline of a video: scenes broken into shots with keyframe thumbnail IDs.
     Use get_video_thumbnail to retrieve keyframe images.
 
@@ -142,7 +160,7 @@ async def get_video_timeline(
         include_summarized_insights=False,
         language=language,
     )
-    return extract_timeline(raw).model_dump()
+    return extract_timeline(raw)
 
 
 @mcp.tool()
@@ -150,7 +168,7 @@ async def list_videos(
     page_size: int = 25,
     skip: int = 0,
     search_query: str | None = None,
-) -> dict:
+) -> ListVideosResult:
     """List videos in the Video Indexer account with pagination.
     Returns video IDs, names, states, and processing progress.
 
@@ -159,12 +177,11 @@ async def list_videos(
         skip: Number of results to skip for pagination.
         search_query: Filter videos by name.
     """
-    result = await _get_client().list_videos(
+    return await _get_client().list_videos(
         page_size=page_size,
         skip=skip,
         search_query=search_query,
     )
-    return result.model_dump()
 
 
 @mcp.tool()
@@ -193,7 +210,7 @@ async def search_videos(
     page_size: int = 25,
     skip: int = 0,
     search_in: str | None = None,
-) -> dict:
+) -> SearchVideosResult:
     """Search across all indexed videos by transcript text, OCR, keywords, topics, or other content.
     Returns matching videos with search hit details.
 
@@ -203,13 +220,12 @@ async def search_videos(
         skip: Number of results to skip for pagination.
         search_in: Restrict search scope, e.g. 'Transcript', 'Ocr', 'Keywords'.
     """
-    result = await _get_client().search_videos(
+    return await _get_client().search_videos(
         query=query,
         page_size=page_size,
         skip=skip,
         search_in=search_in,
     )
-    return result.model_dump()
 
 
 @mcp.tool()

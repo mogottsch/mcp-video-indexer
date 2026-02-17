@@ -104,12 +104,7 @@ class VideoIndexerClient:
             resp = await self._request("POST", "/Videos", params=params)
 
         data = resp.json()
-        return UploadVideoResult(
-            id=data["id"],
-            name=data["name"],
-            state=data["state"],
-            account_id=data.get("accountId"),
-        )
+        return UploadVideoResult.model_validate(data)
 
     async def get_video_index(
         self,
@@ -134,18 +129,8 @@ class VideoIndexerClient:
             params["query"] = search_query
         resp = await self._request("GET", "/Videos", params=params)
         data = resp.json()
-        results = [
-            VideoSummary(
-                id=v["id"],
-                name=v["name"],
-                state=v["state"],
-                duration_in_seconds=v.get("durationInSeconds"),
-                processing_progress=v.get("processingProgress"),
-                privacy=v.get("privacy"),
-            )
-            for v in data.get("results", [])
-        ]
-        return ListVideosResult(results=results, next_page=data.get("nextPage"))
+        results = [VideoSummary.model_validate(v) for v in data.get("results", [])]
+        return ListVideosResult(results=results, nextPage=data.get("nextPage"))
 
     async def get_video_captions(
         self,
@@ -171,16 +156,8 @@ class VideoIndexerClient:
             params["textScope"] = search_in
         resp = await self._request("GET", "/Videos/Search", params=params)
         data = resp.json()
-        results = [
-            SearchResultVideo(
-                id=v["id"],
-                name=v["name"],
-                state=v["state"],
-                search_matches=v.get("searchMatches"),
-            )
-            for v in data.get("results", [])
-        ]
-        return SearchVideosResult(results=results, next_page=data.get("nextPage"))
+        results = [SearchResultVideo.model_validate(v) for v in data.get("results", [])]
+        return SearchVideosResult(results=results, nextPage=data.get("nextPage"))
 
     async def get_video_thumbnail(self, video_id: str, thumbnail_id: str) -> bytes:
         resp = await self._request("GET", f"/Videos/{video_id}/Thumbnails/{thumbnail_id}")
